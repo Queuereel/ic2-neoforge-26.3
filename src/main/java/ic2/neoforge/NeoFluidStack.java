@@ -22,8 +22,18 @@ public final class NeoFluidStack implements Ic2FluidStack {
   private static final String NBT_AMOUNT = "Amount";
   private static final String NBT_VARIANT = "Variant";
 
-  private final FluidResource resource;
+  private final Fluid fluid;
+  /** Filled on first use. Recipe loading runs before fluid components are bound. */
+  private FluidResource resource;
   private int amountMb;
+
+  NeoFluidStack(Fluid fluid, int amountMb) {
+    if (fluid == null) {
+      throw new NullPointerException("fluid");
+    }
+    this.fluid = fluid;
+    this.setAmountMb(amountMb);
+  }
 
   NeoFluidStack(FluidResource resource, int amountMb) {
     if (resource == null) {
@@ -31,36 +41,48 @@ public final class NeoFluidStack implements Ic2FluidStack {
     }
 
     this.resource = resource;
+    this.fluid = resource.getFluid();
     this.setAmountMb(amountMb);
   }
 
   /** {@return the fluid resource this stack holds} */
   public FluidResource resource() {
-    return this.resource;
+    FluidResource resolved = this.resource;
+    if (resolved == null) {
+      resolved = FluidResource.of(this.fluid);
+      this.resource = resolved;
+    }
+    return resolved;
   }
 
   @Override
   public Ic2FluidStack copy() {
-    return new NeoFluidStack(this.resource, this.amountMb);
+    return this.resource == null
+        ? new NeoFluidStack(this.fluid, this.amountMb)
+        : new NeoFluidStack(this.resource, this.amountMb);
   }
 
   @Override
   public Fluid getFluid() {
-    return this.resource.getFluid();
+    return this.fluid;
   }
 
   @Override
   public boolean hasExactFluid(Fluid fluid) {
-    return this.resource.isComponentsPatchEmpty() && fluid == this.resource.getFluid();
+    return fluid == this.fluid && (this.resource == null || this.resource.isComponentsPatchEmpty());
   }
 
   @Override
   public boolean hasExactFluid(Ic2FluidStack other) {
     if (other instanceof NeoFluidStack neo) {
-      return this.resource.equals(neo.resource);
+      if (this.resource == null && neo.resource == null) {
+        return this.fluid == neo.fluid;
+      }
+      return this.resource().equals(neo.resource());
     }
 
-    return this.resource.isComponentsPatchEmpty() && other.getFluid() == this.resource.getFluid();
+    return (this.resource == null || this.resource.isComponentsPatchEmpty())
+        && other.getFluid() == this.fluid;
   }
 
   @Override
@@ -80,10 +102,10 @@ public final class NeoFluidStack implements Ic2FluidStack {
   @Override
   public void toNbt(CompoundTag nbt) {
     // Legacy FluidName/Amount layout, matching what FluidHandler.readFluidStack expects.
-    nbt.putString(NBT_FLUID, String.valueOf(BuiltInRegistries.FLUID.getKey(this.resource.getFluid())));
+    nbt.putString(NBT_FLUID, String.valueOf(BuiltInRegistries.FLUID.getKey(this.fluid)));
     nbt.putInt(NBT_AMOUNT, this.amountMb);
 
-    if (!this.resource.isComponentsPatchEmpty()) {
+    if (this.resource != null && !this.resource.isComponentsPatchEmpty()) {
       nbt.put(NBT_VARIANT, FluidResource.CODEC.encodeStart(serializationOps(), this.resource).getOrThrow());
     } else {
       nbt.remove(NBT_VARIANT);
@@ -113,7 +135,7 @@ public final class NeoFluidStack implements Ic2FluidStack {
       return null;
     }
 
-    return new NeoFluidStack(FluidResource.of(BuiltInRegistries.FLUID.getValue(key)), amount);
+    return new NeoFluidStack(BuiltInRegistries.FLUID.getValue(key), amount);
   }
 
   private static DynamicOps<Tag> serializationOps() {
@@ -140,13 +162,13 @@ public final class NeoFluidStack implements Ic2FluidStack {
     }
 
     return other instanceof NeoFluidStack neo
-        ? this.resource.equals(neo.resource)
-        : this.resource.isComponentsPatchEmpty();
+        ? this.resource().equals(neo.resource())
+        : this.resource().isComponentsPatchEmpty();
   }
 
   @Override
   public int hashCode() {
-    return this.resource.hashCode() * 31 + this.amountMb;
+    return this.resource().hashCode() * 31 + this.amountMb;
   }
 
   @Override
@@ -154,7 +176,9 @@ public final class NeoFluidStack implements Ic2FluidStack {
     return "%dx%s@%s"
         .formatted(
             this.amountMb,
-            BuiltInRegistries.FLUID.getKey(this.resource.getFluid()),
-            this.resource.isComponentsPatchEmpty() ? "(-)" : this.resource.getComponentsPatch());
+            BuiltInRegistries.FLUID.getKey(this.fluid),
+            this.resource == null || this.resource.isComponentsPatchEmpty()
+                ? "(-)"
+                : this.resource.getComponentsPatch());
   }
 }

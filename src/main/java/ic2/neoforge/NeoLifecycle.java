@@ -33,7 +33,10 @@ final class NeoLifecycle {
   static void register(IEventBus bus) {
     // Fired after a server or client applies tags, which is when item components are bound.
     bus.addListener(TagsUpdatedEvent.class, event -> NeoEnvProxy.completeRegistryInit());
-    bus.addListener(ServerStartedEvent.class, event -> EventHandler.onServerStart(event.getServer()));
+    bus.addListener(ServerStartedEvent.class, event -> {
+      NeoEnvProxy.completeRegistryInit();
+      EventHandler.onServerStart(event.getServer());
+    });
 
     bus.addListener(LevelEvent.Load.class, event -> {
       if (event.getLevel() instanceof ServerLevel level) EventHandler.onWorldLoad(level);

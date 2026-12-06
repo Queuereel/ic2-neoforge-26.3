@@ -64,6 +64,7 @@ final class NeoClientLifecycle {
   }
 
   private static void onLogin(ClientPlayerNetworkEvent.LoggingIn event) {
+    ic2.neoforge.NeoEnvProxy.completeRegistryInit();
     EventHandlerClient.onClientPlayerJoin(event.getPlayer());
   }
 

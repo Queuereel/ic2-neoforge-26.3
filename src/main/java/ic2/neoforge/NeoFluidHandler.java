@@ -267,7 +267,7 @@ public class NeoFluidHandler implements EnvFluidHandler {
       }
     }
 
-    return new NeoFluidStack(FluidResource.of(fluid), amount);
+    return new NeoFluidStack(fluid, amount);
   }
 
   @Override

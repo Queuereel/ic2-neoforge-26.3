@@ -120,12 +120,24 @@ public final class NeoEnvProxy implements EnvProxy {
 
   /** Runs once after vanilla binds item components, including on a remote client's first join. */
   public static synchronized void completeRegistryInit() {
-    if (registryInitComplete) return;
+    if (registryInitComplete || !componentsBound()) return;
     registryInitComplete = true;
     List<Runnable> pending = new ArrayList<>(afterRegistryInit);
     afterRegistryInit.clear();
     for (Runnable runnable : pending) {
       runnable.run();
+    }
+  }
+
+  /**
+   * Tag reload posts {@code TagsUpdatedEvent} from inside component binding, before holders have a
+   * component map. Item stacks created then throw.
+   */
+  private static boolean componentsBound() {
+    try {
+      return net.minecraft.world.item.Items.STONE.builtInRegistryHolder().components() != null;
+    } catch (NullPointerException ignored) {
+      return false;
     }
   }
 
